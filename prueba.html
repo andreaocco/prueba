@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sumas de 1 dígito — Simple</title>
+<style>
+  :root{ --bg:#0ea5e9; --panel:#fff; --text:#0f172a; --ok:#16a34a; --bad:#ef4444; --muted:#e5e7eb }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0; font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial; background:linear-gradient(180deg,var(--bg),#38bdf8);
+       display:flex; align-items:center; justify-content:center; padding:12px}
+  .wrap{width:min(800px,100%)}
+  .card{background:var(--panel); border-radius:18px; padding:16px; box-shadow:0 8px 26px rgba(0,0,0,.18)}
+  .top{display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+  .badge{background:#e0f2fe; color:#0369a1; padding:6px 10px; border-radius:999px; font-weight:700}
+  .progress{flex:1; height:10px; background:var(--muted); border-radius:999px; overflow:hidden; min-width:160px}
+  .bar{height:100%; width:0%; background:#10b981}
+  .btn{border:0; border-radius:12px; padding:10px 14px; font-weight:800; background:#111827; color:#fff; cursor:pointer}
+  .sum{margin:14px 0 6px; font-size: clamp(40px, 10vmin, 64px); font-weight:900; text-align:center}
+  .hint{text-align:center; opacity:.75}
+  .grid{display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-top:12px}
+  .opt{border:0; border-radius:16px; padding:8px; height:min(150px,32vmin); background:#f8fafc;
+       font-size: clamp(36px, 9vmin, 56px); font-weight:900; color:#0b1530; cursor:pointer; box-shadow:0 8px 20px rgba(2,6,23,.15)}
+  .opt.ok{outline:5px solid var(--ok)} .opt.bad{outline:5px solid var(--bad)}
+  .row{display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; margin-top:10px}
+  .pill{display:inline-block; padding:6px 10px; border-radius:999px; background:#ecfeff; color:#0e7490; font-weight:800}
+  .ghost{opacity:.6}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="card" aria-label="Juego de sumas">
+      <div class="top">
+        <div class="badge" id="round">Ronda 1 / 10</div>
+        <div class="progress"><div class="bar" id="bar"></div></div>
+        <button class="btn" id="reset">Reiniciar</button>
+      </div>
+
+      <div class="sum" id="sum">1 + 1</div>
+      <p class="hint">Toca la respuesta correcta</p>
+
+      <div class="grid" id="opts" role="listbox" aria-label="Opciones"></div>
+
+      <div class="row">
+        <span class="pill" id="score">Puntos: 0</span>
+        <span class="pill ghost" id="streak">Racha: 0</span>
+      </div>
+
+      <div class="row">
+        <button class="btn" id="easy">Fácil</button>
+        <button class="btn ghost" id="normal">Normal</button>
+        <button class="btn" id="hard">Desafío</button>
+      </div>
+    </section>
+  </div>
+
+<script>
+(function(){
+  const TOTAL = 10;
+  let mode = 'normal';
+  let round=1, score=0, streak=0, answer=0;
+
+  const $ = s => document.querySelector(s);
+  const sumEl   = $('#sum'),   optsEl  = $('#opts');
+  const roundEl = $('#round'), barEl   = $('#bar');
+  const scoreEl = $('#score'), streakEl= $('#streak');
+
+  const modes = {
+    easy:   {maxSum:5,  sub:false},
+    normal: {maxSum:9,  sub:false},
+    hard:   {maxSum:9,  sub:true}
+  };
+
+  function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min }
+  function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a }
+
+  function makeProblem(){
+    const cfg = modes[mode];
+    const useSub = cfg.sub && Math.random()<0.25;
+    if(useSub){
+      const x = randInt(0,9), y = randInt(0,x);
+      answer = x-y; sumEl.textContent = `${x} − ${y}`;
+    }else{
+      const target = randInt(0,cfg.maxSum);
+      const a = randInt(0,target); const b = target-a;
+      answer = a+b; sumEl.textContent = `${a} + ${b}`;
+    }
+    // opciones
+    const set = new Set([answer]); while(set.size<4) set.add(randInt(0,9));
+    renderOptions(shuffle([...set]));
+    roundEl.textContent = `Ronda ${round} / ${TOTAL}`;
+    barEl.style.width = `${(round-1)/TOTAL*100}%`;
+  }
+
+  function renderOptions(values){
+    optsEl.innerHTML='';
+    values.forEach(v=>{
+      const btn = document.createElement('button');
+      btn.className='opt'; btn.type='button'; btn.textContent=v; btn.tabIndex=0;
+      btn.onclick = () => pick(v, btn);
+      optsEl.appendChild(btn);
+    });
+  }
+
+  function pick(v, btn){
+    const ok = v===answer;
+    if(ok){
+      score++; streak++; btn.classList.add('ok'); lock(true);
+      setTimeout(next, 450);
+    }else{
+      streak=0; btn.classList.add('bad');
+      if(navigator.vibrate) navigator.vibrate(60);
+      setTimeout(()=> btn.classList.remove('bad'), 350);
+    }
+    scoreEl.textContent = `Puntos: ${score}`;
+    streakEl.textContent = `Racha: ${streak}`;
+  }
+
+  function lock(showCorrect){
+    document.querySelectorAll('.opt').forEach(b=>{
+      b.disabled = true;
+      if(showCorrect && Number(b.textContent)===answer) b.classList.add('ok');
+      else if(showCorrect) b.style.opacity=.6;
+    });
+  }
+
+  function next(){
+    if(round>=TOTAL){
+      alert(`¡Buen trabajo!\nPuntos: ${score} / ${TOTAL}`);
+      reset(mode);
+      return;
+    }
+    round++; makeProblem();
+  }
+
+  function reset(newMode=mode){
+    mode=newMode; round=1; score=0; streak=0;
+    scoreEl.textContent='Puntos: 0'; streakEl.textContent='Racha: 0'; barEl.style.width='0%';
+    makeProblem();
+  }
+
+  // botones
+  $('#reset').onclick = ()=> reset(mode);
+  $('#easy').onclick  = ()=>{ setMode('easy') };
+  $('#normal').onclick= ()=>{ setMode('normal') };
+  $('#hard').onclick  = ()=>{ setMode('hard') };
+
+  function setMode(m){
+    ['#easy','#normal','#hard'].forEach(id=>$(id).classList.remove('ghost'));
+    ({easy:'#easy', normal:'#normal', hard:'#hard'})[m] && $( ({easy:'#easy',normal:'#normal',hard:'#hard'})[m] ).classList.add('ghost');
+    reset(m);
+  }
+
+  // iniciar
+  setMode('normal');
+})();
+</script>
+</body>
+</html>
